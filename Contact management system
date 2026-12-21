@@ -1,0 +1,276 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <fstream>
+#include <sstream>
+#include <algorithm>
+#include <cctype>
+
+struct Contact {
+    std::string name;
+    std::string phone;
+    std::string email;
+    std::string address;
+};
+std::string toLower(const std::string& s) {
+    std::string result = s;
+    std::transform(result.begin(), result.end(), result.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return result;
+}
+std::string escapeCSV(const std::string& field) {
+    if (field.find_first_of(",\"\n\r") != std::string::npos) {
+        std::string escaped = "\"";
+        for (char c : field) {
+            if (c == '"') escaped += "\"\"";
+            else escaped += c;
+        }
+        escaped += "\"";
+        return escaped;
+    }
+    return field;
+}
+std::vector<std::string> parseCSVLine(const std::string& line) {
+    std::vector<std::string> fields;
+    std::string field;
+    bool inQuotes = false;
+
+    for (size_t i = 0; i < line.size(); ++i) {
+        char c = line[i];
+        if (inQuotes) {
+            if (c == '"') {
+                if (i + 1 < line.size() && line[i + 1] == '"') {
+                    field += '"';
+                    ++i; 
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                field += c;
+            }
+        } else {
+            if (c == '"') {
+                inQuotes = true;
+            } else if (c == ',') {
+                fields.push_back(field);
+                field.clear();
+            } else if (c != '\r') {
+                field += c;
+            }
+        }
+    }
+    fields.push_back(field);
+    return fields;
+}
+void loadContacts(std::vector<Contact>& contacts, const std::string& filename) {
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        return; 
+    }
+
+    contacts.clear();
+    std::string line;
+    bool firstLine = true;
+
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+
+        auto fields = parseCSVLine(line);
+
+        if (firstLine) {
+            firstLine = false;
+            if (!fields.empty() && toLower(fields[0]) == "name") {
+                continue;
+            }
+        }
+
+        if (fields.size() >= 4) {
+            Contact c{fields[0], fields[1], fields[2], fields[3]};
+            contacts.push_back(c);
+        }
+    }
+    file.close();
+}
+void saveContacts(const std::vector<Contact>& contacts, const std::string& filename) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error: Could not open " << filename << " for writing.\n";
+        return;
+    }
+
+    file << "Name,Phone,Email,Address\n";
+    for (const auto& c : contacts) {
+        file << escapeCSV(c.name) << ","
+             << escapeCSV(c.phone) << ","
+             << escapeCSV(c.email) << ","
+             << escapeCSV(c.address) << "\n";
+    }
+    file.close();
+}
+void printContact(const Contact& c, size_t index) {
+    std::cout << "[" << index + 1 << "] " << c.name
+              << " | Phone: " << c.phone
+              << " | Email: " << c.email
+              << " | Address: " << c.address << "\n";
+}
+void addContact(std::vector<Contact>& contacts) {
+    Contact c;
+    std::cout << "Enter Name: ";
+    std::getline(std::cin, c.name);
+    if (c.name.empty()) {
+        std::cout << "Name cannot be empty.\n";
+        return;
+    }
+    std::cout << "Enter Phone: ";
+    std::getline(std::cin, c.phone);
+    std::cout << "Enter Email: ";
+    std::getline(std::cin, c.email);
+    std::cout << "Enter Address: ";
+    std::getline(std::cin, c.address);
+
+    contacts.push_back(c);
+    std::cout << "Contact added successfully.\n";
+}
+void viewContacts(const std::vector<Contact>& contacts) {
+    if (contacts.empty()) {
+        std::cout << "No contacts found.\n";
+        return;
+    }
+    std::cout << "\n--- All Contacts (" << contacts.size() << ") ---\n";
+    for (size_t i = 0; i < contacts.size(); ++i) {
+        printContact(contacts[i], i);
+    }
+}
+void searchContacts(const std::vector<Contact>& contacts) {
+    std::cout << "Enter search query (name or phone): ";
+    std::string query;
+    std::getline(std::cin, query);
+    std::string qLower = toLower(query);
+
+    bool found = false;
+    for (size_t i = 0; i < contacts.size(); ++i) {
+        if (toLower(contacts[i].name).find(qLower) != std::string::npos ||
+            toLower(contacts[i].phone).find(qLower) != std::string::npos) {
+            printContact(contacts[i], i);
+            found = true;
+        }
+    }
+    if (!found) {
+        std::cout << "No matching contacts found.\n";
+    }
+}
+void editContact(std::vector<Contact>& contacts) {
+    if (contacts.empty()) {
+        std::cout << "No contacts to edit.\n";
+        return;
+    }
+    viewContacts(contacts);
+    std::cout << "Enter contact number to edit: ";
+    std::string input;
+    std::getline(std::cin, input);
+
+    size_t idx = 0;
+    try {
+        idx = std::stoul(input);
+    } catch (...) {
+        std::cout << "Invalid number.\n";
+        return;
+    }
+    if (idx < 1 || idx > contacts.size()) {
+        std::cout << "Index out of range.\n";
+        return;
+    }
+
+    Contact& c = contacts[idx - 1];
+    std::string val;
+
+    std::cout << "New Name (leave blank to keep '" << c.name << "'): ";
+    std::getline(std::cin, val);
+    if (!val.empty()) c.name = val;
+
+    std::cout << "New Phone (leave blank to keep '" << c.phone << "'): ";
+    std::getline(std::cin, val);
+    if (!val.empty()) c.phone = val;
+
+    std::cout << "New Email (leave blank to keep '" << c.email << "'): ";
+    std::getline(std::cin, val);
+    if (!val.empty()) c.email = val;
+
+    std::cout << "New Address (leave blank to keep '" << c.address << "'): ";
+    std::getline(std::cin, val);
+    if (!val.empty()) c.address = val;
+
+    std::cout << "Contact updated.\n";
+}
+void deleteContact(std::vector<Contact>& contacts) {
+    if (contacts.empty()) {
+        std::cout << "No contacts to delete.\n";
+        return;
+    }
+    viewContacts(contacts);
+    std::cout << "Enter contact number to delete: ";
+    std::string input;
+    std::getline(std::cin, input);
+
+    size_t idx = 0;
+    try {
+        idx = std::stoul(input);
+    } catch (...) {
+        std::cout << "Invalid number.\n";
+        return;
+    }
+    if (idx < 1 || idx > contacts.size()) {
+        std::cout << "Index out of range.\n";
+        return;
+    }
+
+    contacts.erase(contacts.begin() + (idx - 1));
+    std::cout << "Contact deleted.\n";
+}
+
+int main() {
+    const std::string filename = "contacts.csv";
+    std::vector<Contact> contacts;
+
+    loadContacts(contacts, filename);
+    std::cout << "Loaded " << contacts.size() << " contact(s) from " << filename << ".\n";
+
+    int choice = 0;
+    while (true) {
+        std::cout << "\n=== Contact Management System ===\n"
+                  << "1. Add Contact\n"
+                  << "2. View All Contacts\n"
+                  << "3. Search Contact (Name / Phone)\n"
+                  << "4. Edit Contact\n"
+                  << "5. Delete Contact\n"
+                  << "6. Save & Exit\n"
+                  << "Choose an option: ";
+
+        std::string line;
+        if (!std::getline(std::cin, line)) break;
+
+        try {
+            choice = std::stoi(line);
+        } catch (...) {
+            std::cout << "Please enter a valid number (1-6).\n";
+            continue;
+        }
+
+        switch (choice) {
+            case 1: addContact(contacts); break;
+            case 2: viewContacts(contacts); break;
+            case 3: searchContacts(contacts); break;
+            case 4: editContact(contacts); break;
+            case 5: deleteContact(contacts); break;
+            case 6:
+                saveContacts(contacts, filename);
+                std::cout << "Saved " << contacts.size() << " contact(s) to " << filename << ". Goodbye!\n";
+                return 0;
+            default:
+                std::cout << "Invalid choice. Please select 1-6.\n";
+        }
+    }
+
+    saveContacts(contacts, filename);
+    return 0;
+}
