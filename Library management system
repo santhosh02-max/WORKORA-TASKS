@@ -1,0 +1,236 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <limits>
+#include <cctype>
+
+using namespace std;
+
+struct Book {
+    int id;
+    string title;
+    string author;
+    bool isIssued;
+    string issuedTo;
+};
+
+class Library {
+private:
+    vector<Book> books;
+
+    void clearInputBuffer() const {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+
+    int findBookIndexById(int id) const {
+        for (size_t i = 0; i < books.size(); ++i) {
+            if (books[i].id == id) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+
+    void printBookDetails(const Book& book) const {
+        cout << "\nFound Book:\n"
+             << "  ID: " << book.id << "\n"
+             << "  Title: " << book.title << "\n"
+             << "  Author: " << book.author << "\n"
+             << "  Status: " << (book.isIssued ? "Issued to " + book.issuedTo : "Available") << "\n";
+    }
+
+public:
+    void addBook() {
+        Book newBook;
+        cout << "\nEnter Book ID: ";
+        while (!(cin >> newBook.id)) {
+            cout << "Invalid input. Please enter a numeric ID: ";
+            cin.clear();
+            clearInputBuffer();
+        }
+        clearInputBuffer();
+
+        if (findBookIndexById(newBook.id) != -1) {
+            cout << "Error: A book with ID " << newBook.id << " already exists.\n";
+            return;
+        }
+
+        cout << "Enter Book Title: ";
+        getline(cin, newBook.title);
+
+        cout << "Enter Author Name: ";
+        getline(cin, newBook.author);
+
+        newBook.isIssued = false;
+        newBook.issuedTo = "";
+
+        books.push_back(newBook);
+        cout << "Book added successfully!\n";
+    }
+
+    void displayBooks() const {
+        if (books.empty()) {
+            cout << "\nThe library currently has no books.\n";
+            return;
+        }
+
+        cout << "\n--- Library Catalog ---\n";
+        for (const auto& book : books) {
+            cout << "ID: " << book.id
+                 << " | Title: " << book.title
+                 << " | Author: " << book.author
+                 << " | Status: " << (book.isIssued ? "Issued to " + book.issuedTo : "Available")
+                 << "\n";
+        }
+        cout << "-----------------------\n";
+    }
+
+    void searchBook() const {
+        if (books.empty()) {
+            cout << "\nThe library is empty.\n";
+            return;
+        }
+
+        int choice;
+        cout << "\nSearch by:\n1. Book ID\n2. Book Title\nEnter choice: ";
+        cin >> choice;
+        clearInputBuffer();
+
+        bool found = false;
+        if (choice == 1) {
+            int id;
+            cout << "Enter Book ID: ";
+            cin >> id;
+            clearInputBuffer();
+            for (const auto& book : books) {
+                if (book.id == id) {
+                    printBookDetails(book);
+                    found = true;
+                    break;
+                }
+            }
+        } else if (choice == 2) {
+            string query;
+            cout << "Enter Title (or keyword): ";
+            getline(cin, query);
+            transform(query.begin(), query.end(), query.begin(),
+                      [](unsigned char c) { return tolower(c); });
+
+            for (const auto& book : books) {
+                string lowerTitle = book.title;
+                transform(lowerTitle.begin(), lowerTitle.end(), lowerTitle.begin(),
+                          [](unsigned char c) { return tolower(c); });
+                if (lowerTitle.find(query) != string::npos) {
+                    printBookDetails(book);
+                    found = true;
+                }
+            }
+        } else {
+            cout << "Invalid choice.\n";
+            return;
+        }
+
+        if (!found) {
+            cout << "No matching book found.\n";
+        }
+    }
+
+    void issueBook() {
+        int id;
+        cout << "\nEnter Book ID to issue: ";
+        cin >> id;
+        clearInputBuffer();
+
+        int index = findBookIndexById(id);
+        if (index == -1) {
+            cout << "Book not found.\n";
+            return;
+        }
+
+        if (books[index].isIssued) {
+            cout << "Sorry, this book is already issued to " << books[index].issuedTo << ".\n";
+            return;
+        }
+
+        cout << "Enter Borrower's Name: ";
+        getline(cin, books[index].issuedTo);
+        books[index].isIssued = true;
+        cout << "Book issued successfully to " << books[index].issuedTo << "!\n";
+    }
+
+    void returnBook() {
+        int id;
+        cout << "\nEnter Book ID to return: ";
+        cin >> id;
+        clearInputBuffer();
+
+        int index = findBookIndexById(id);
+        if (index == -1) {
+            cout << "Book not found.\n";
+            return;
+        }
+
+        if (!books[index].isIssued) {
+            cout << "This book was not issued.\n";
+            return;
+        }
+
+        books[index].isIssued = false;
+        books[index].issuedTo = "";
+        cout << "Book returned successfully!\n";
+    }
+
+    void deleteBook() {
+        int id;
+        cout << "\nEnter Book ID to delete: ";
+        cin >> id;
+        clearInputBuffer();
+
+        int index = findBookIndexById(id);
+        if (index == -1) {
+            cout << "Book not found.\n";
+            return;
+        }
+
+        books.erase(books.begin() + index);
+        cout << "Book deleted successfully!\n";
+    }
+};
+
+int main() {
+    Library library;
+    int choice;
+
+    do {
+        cout << "\n===== Library Management System =====\n"
+             << "1. Add Book\n"
+             << "2. Display All Books\n"
+             << "3. Search Book\n"
+             << "4. Issue Book\n"
+             << "5. Return Book\n"
+             << "6. Delete Book\n"
+             << "7. Exit\n"
+             << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            cout << "Invalid input. Please enter a number between 1 and 7.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            continue;
+        }
+
+        switch (choice) {
+            case 1: library.addBook(); break;
+            case 2: library.displayBooks(); break;
+            case 3: library.searchBook(); break;
+            case 4: library.issueBook(); break;
+            case 5: library.returnBook(); break;
+            case 6: library.deleteBook(); break;
+            case 7: cout << "Exiting program. Goodbye!\n"; break;
+            default: cout << "Invalid choice. Please try again.\n";
+        }
+    } while (choice != 7);
+
+    return 0;
+}
