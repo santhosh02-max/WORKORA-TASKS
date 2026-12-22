@@ -1,0 +1,20 @@
+=== Binary Search Tree (BST) Test Log ===
+
+Inserting values: 50 30 70 20 40 60 80
+Current node count: 7
+
+In-Order Traversal (Sorted): 20 30 40 50 60 70 80 
+Pre-Order Traversal:         50 30 20 40 70 60 80 
+Post-Order Traversal:        20 40 30 60 80 70 50 
+
+Search for 40: Found
+Search for 99: Not Found
+
+Deleting leaf node (20)...
+In-Order after deleting 20: 30 40 50 60 70 80 
+Deleting node with two children (50 - root)...
+In-Order after deleting 50: 30 40 60 70 80 
+Node count after deletions: 5
+
+After clear(), node count (should be 0): 0
+Memory cleanup verified successfully
